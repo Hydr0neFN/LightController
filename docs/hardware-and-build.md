@@ -13,9 +13,9 @@ Back to [README](../README.md).
 | AP63205WU | Buck converter, PD/DC rail → 5V for MCU |
 | SN74LVC1T45 | 3.3V → 5V level shifter for NeoPixel DIN |
 | IRFZ44N × 2 | Low-side N-MOSFETs for LED strip channels |
-| UCC27423 | Dual gate driver for MOSFET channels |
+| UCC2742x | Dual gate driver for MOSFET channels. The BOM leaves the suffix open; the firmware treats PWM duty as brightness, so fit the non-inverting UCC27424 ([TI datasheet](https://www.ti.com/lit/ds/symlink/ucc27425.pdf): UCC27423 inverts) |
 
-## Power input (up to 24V tolerance)
+## Power input (designed around 24V)
 
 - **USB-C PD** via CH224K — negotiates 5V/9V/12V/15V/20V from a PD source
 - **DC barrel jack** — direct input (e.g. 12/24V wall adapter), bypasses PD negotiation
@@ -23,7 +23,7 @@ Back to [README](../README.md).
 
 ## Outputs
 
-All outputs share the same power rail.
+All outputs share the same power rail, VIN. That includes the supply pin of the NeoPixel connector (J6 pin 1), so it carries 12 or 24 V when the board is fed that. The three inputs share the USB-C VBUS net, ahead of an SS54 diode, so a barrel-jack or terminal voltage also appears on the USB-C socket.
 
 - **Channel A** — PWM-dimmed LED strip (low-side MOSFET, enable gate)
 - **Channel B** — PWM-dimmed LED strip (low-side MOSFET, enable gate)
@@ -43,15 +43,17 @@ The PCB was originally designed by [Andrei (ihoneypot)](https://github.com/ihone
 
 The CH224K PD negotiation circuit is disabled (`ENABLE_PD 0` in config). During bringup we burned several CH224K chips and found, through debugging:
 
-- The 1kΩ resistor from VBUS to VDD acts as a voltage divider, but the 0805 package cannot dissipate the power at higher voltages. P = V²/R; at 20V that is 0.4W through a 0.1W-rated resistor, so it overheats and eventually burns.
-- USB-C D+/D- must be shorted on the chip side for proper enumeration.
+- The 1kΩ resistor from VBUS to VDD drops everything above the chip's 3.0–3.6 V supply, and the 0805 package cannot dissipate that. At 20V: (20 − 3.3)²/1000 = 0.28 W, against a typical 0805 rating of 0.125 W ([Vishay CRCW](https://www.vishay.com/docs/20035/dcrcwe3.pdf)). It overheats and burns.
+- D+/D-: [WCH's CH224 datasheet](https://www.wch-ic.com/products/CH224.html) says that to use PD only, disconnect the chip's DP/DM from the USB-C connector and short them to each other. The committed board file still routes them to the connector.
 - The USB-C connector requires careful reflow; loose joints cause intermittent communication.
 
 Fixes needed for a future revision:
 
-- Use a power resistor rated for ≥0.4W (or ≥0.15W if limiting to 12V max)
+- Use a resistor rated for ≥0.4W at this position (or ≥0.15W if limiting to 12V max)
 - Short D+/D- on the CH224K side, remove the data line routing from the USB-C connector
-- The firmware PD controller (`PDController.h`) is implemented but untested on hardware — only the hardware needs fixing before end-to-end testing can happen
+- The firmware PD controller (`PDController.h`) is implemented but untested on hardware; the hardware has to be fixed before it can be tested end to end
+
+**The committed board file differs from this account.** In `pcb/LEDController.kicad_pcb` the CH224K VDD pin sits on the 3.3 V net and there is no 1 kΩ resistor to VBUS (R1–R3 are the CFG series resistors). Either the files were changed after the boards that burned, or the built board differs from them. Check this before you order.
 
 ## Repo layout
 
@@ -69,7 +71,7 @@ Fixes needed for a future revision:
 │   ├── LEDController.csv         # BOM
 │   ├── LEDController.pretty/     # Custom footprints (ESP32-C3 module, UCC27423)
 │   ├── LedPannel.pretty/        # Custom footprints (PowerDI diode, inductor)
-│   └── Prod/                    # Production Gerber files
+│   └── Prod/                    # Old Gerbers of the original 2021 board, not of this design
 └── platformio.ini
 ```
 

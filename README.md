@@ -2,94 +2,70 @@
 
 # LightController
 
-An ESP32-C3 Super Mini LED controller with two PWM-dimmed LED strip channels and one addressable NeoPixel output, controlled from Apple HomeKit. Built as a school project for Year 1 Period 4 — Power up Yourself at Hanze University of Applied Sciences, Groningen.
+A small orange board that puts two LED strips and one NeoPixel string into Apple Home, on an ESP32-C3 Super Mini. It also has a USB-C PD input that cooked several negotiation chips before we found out why, so that input is switched off.
 
-<img width="460" height="443" alt="image" src="https://github.com/user-attachments/assets/db531565-c83b-4483-a6f2-add53fab505e" />
+<img width="460" alt="The assembled orange PCB: USB-C, barrel jack and screw terminals on the edges, an ESP32-C3 Super Mini module with its LEDs lit" src="docs/img/board.png" />
 
-## At a glance
+A school project for "Year 1 Period 4, Power up Yourself" at Hanze University of Applied Sciences, Groningen. [Andrei (ihoneypot)](https://github.com/ihoneypot) drew the original board; I added the PD input, barrel jack, ESP32-C3 and NeoPixel output, wrote the firmware and did the bring-up. The repo is archived.
 
-| | |
-|---|---|
-| What it is | ESP32-C3 Super Mini LED controller on a custom PCB (KiCad, files in [`pcb/`](pcb/)) |
-| Input | USB-C PD, DC barrel jack, or terminal block (up to 24V tolerance) |
-| Output | Channel A + Channel B PWM LED strips and a NeoPixel string (all share one power rail) |
-| Software | HomeSpan HomeKit native, optional MQTT status, web log, serial CLI, OTA |
-| Status | Archived — the PD input stays disabled until a hardware fix (see [Limits and open items](#limits-and-open-items)) |
-| Scope | One-person project: PCB modification, firmware, bringup |
+## Before you connect anything
 
-## How it works
+These follow from the netlist in [`pcb/LEDController.kicad_pcb`](pcb/LEDController.kicad_pcb).
 
+- **The barrel jack and power terminal share a net with USB-C VBUS.** Power them at 12 V and that voltage is also on the USB-C socket's power pins. Do not plug anything into that socket then.
+- **The NeoPixel connector's power pin is the input rail, not 5 V.** Only the data line is 5 V. Feed the board 12 V and a 5 V NeoPixel string gets 12 V.
+- **`pcb/Prod/` is out of date.** Those Gerbers are from the original 2021 board (28 × 24 mm, no PD, no USB-C, no NeoPixel). Export new ones from the KiCad file before ordering.
+
+## How it is wired
+
+```mermaid
+flowchart TD
+    IN["USB-C · barrel · terminal"] -->|"one net, then a diode"| V(("VIN"))
+    V --> S["LED strips A and B"]
+    V -->|"power"| N["NeoPixel string"]
+    V --> B["AP63205 buck, 5 V"]
+    B --> E["ESP32-C3"]
+    E -->|"PWM + enable"| D["UCC2742x gate driver"]
+    D -->|"low-side MOSFETs"| S
+    E -->|"data, shifted to 5 V"| N
 ```
-  USB-C PD input ──┐
-  DC barrel jack ──┼──> one power rail ──> Channel A
-  Terminal block ──┘         │             Channel B
-                             │             NeoPixel
-                             └──> AP63205 5V buck ──> ESP32-C3 Super Mini
-                                                       -> HomeKit via HomeSpan
-                                                       -> MQTT status (optional)
-```
 
-Three power inputs feed the LED strips directly and the AP63205 buck for 5V MCU power. The PD input negotiates 5V/9V/12V/15V/20V through a CH224K.
+## What it does
 
-- **Channel A / Channel B** — PWM-dimmed LED strip, low-side MOSFET with enable gate, driven by the UCC27423 dual gate driver.
-- **NeoPixel** — addressable RGB string on a level-shifted DIN (SN74LVC1T45, 3.3V → 5V).
-- **HomeKit** — two dimmable lightbulbs (CH A/B) and one RGB lightbulb (NeoPixel), presented as a bridged accessory.
-- **PD voltage switching** — load-shedding before the rail transition, NVS persistence for brown-out recovery. Disabled until the hardware fix.
-- **MQTT status** — periodic JSON status publish, network voltage control via `lightctrl/cmd/voltage`.
-- **Web log** — live status/log at `http://<device-ip>/status`.
-- **Serial CLI** — `V0`..`V4` for PD voltage, `J` for status JSON, plus the full HomeSpan command set.
-- **OTA updates** — via HomeSpan's built-in OTA.
+- In the Home app: a bridge with two dimmable lights (channel A and B) and one colour light (the NeoPixel string, one colour for all pixels). [HomeSpan](https://github.com/HomeSpan/HomeSpan) does the HomeKit part.
+- A web log at `http://<device-ip>/status`.
+- Over serial: `@J` prints the state as JSON, `@V0` to `@V4` picks the PD voltage, `?` lists HomeSpan's own commands.
+- Optional MQTT: status JSON on `lightctrl/status` every 10 s, voltage commands on `lightctrl/cmd/voltage`.
+- Over-the-air updates through HomeSpan. Change the default OTA password.
 
-## The engineering story
+## Why the PD input is off
 
-**Symptom.** During bringup we burned several CH224K chips on the PD input.
+The CH224K negotiates the voltage with a USB-C charger and is fed through a 1 kΩ resistor from VBUS. The chip holds its supply pin near 3.3 V, so the resistor takes the rest: 16.7 V at a 20 V contract, which is 0.28 W. We had fitted an 0805, rated 0.125 W. It overheats and burns, and several CH224K chips went with it.
 
-**Cause.** Debugging turned up three problems:
+![Power in the 1 kΩ resistor at each PD voltage: 0.14 W at 15 V and 0.28 W at 20 V exceed the 0805 rating of 0.125 W](docs/img/resistor-power.png)
 
-- The 1kΩ resistor from VBUS to VDD acts as a voltage divider, but the 0805 package cannot dissipate the power at higher voltages. P = V²/R, so at 20V that is 0.4W through a 0.1W-rated resistor: it overheats and eventually burns.
-- USB-C D+/D- must be shorted on the chip side for proper enumeration.
-- The USB-C connector requires careful reflow; loose joints cause intermittent communication.
+The next revision wants a resistor rated 0.4 W or more. The firmware (`PDController.h`) has never run against working hardware; `ENABLE_PD 0` keeps it out of the way. [PD notes and PCB history](docs/hardware-and-build.md#pd-status--not-working), including a place where the committed board file does not match this story.
 
-**Response.** I disabled the PD circuit (`ENABLE_PD 0` in config). The firmware PD controller (`PDController.h`) is implemented but untested on hardware.
+## Build
 
-**Fix needed for a future revision.** Use a power resistor rated for ≥0.4W (or ≥0.15W if limiting to 12V max), short D+/D- on the CH224K side, and remove the data line routing from the USB-C connector. Only the hardware needs fixing before end-to-end testing can happen.
+PlatformIO, board `nologo_esp32c3_super_mini`, on the [pioarduino](https://github.com/pioarduino/platform-espressif32) fork (Arduino-ESP32 3.3.9), because HomeSpan 2.1 needs core 3.3 or newer.
 
-## Build / run
-
-PlatformIO project for `nologo_esp32c3_super_mini` with the [pioarduino](https://github.com/pioarduino/platform-espressif32) fork (arduino-esp32 core 3.3.9, ESP-IDF 5.5.4).
-
-1. Copy `src/config.h.example` → `src/config.h`
-2. Edit `config.h` — set your WiFi credentials, HomeKit pairing code, MQTT broker IP, and NeoPixel count
-3. Build and flash:
+1. Copy `src/config.h.example` to `src/config.h`.
+2. Set your Wi-Fi name and password, a HomeKit pairing code, the MQTT broker (or `ENABLE_MQTT 0`) and `NEOPIXEL_COUNT`.
+3. Flash and watch:
 
 ```bash
 pio run -t upload
 pio device monitor
 ```
 
-## Repo layout
-
-```
-├── src/           # firmware: main.cpp, Lights.h, PDController.h, StatusReporter.h
-├── pcb/           # KiCad 10 design files and production Gerbers
-├── include/, lib/ # PlatformIO stubs
-├── test/          # PlatformIO stub
-└── platformio.ini
-```
-
-[Detailed layout, pin map and dependencies](docs/hardware-and-build.md#repo-layout)
-
-## Limits and open items
-
-The PD input is disabled (`ENABLE_PD 0`). The firmware PD controller is untested on hardware. A resistor rated for ≥0.4W (or ≥0.15W) and the D+/D- short are fixes for a future revision.
-
-[Full hardware notes and PCB history](docs/hardware-and-build.md)
+[Pin map, parts, dependencies and repo layout](docs/hardware-and-build.md).
 
 ## Credits
 
-- **PCB base design** — [Andrei (ihoneypot)](https://github.com/ihoneypot)
-- **Modifications, firmware, bringup** — [Yu-I (Hydr0neFN)](https://github.com/Hydr0neFN)
+- **PCB base design**: [Andrei (ihoneypot)](https://github.com/ihoneypot)
+- **Modifications, firmware, bring-up**: [Yu-I (Hydr0neFN)](https://github.com/Hydr0neFN)
 
 ## License
 
-MIT, as stated in [`LICENSE`](LICENSE).
+MIT, see [`LICENSE`](LICENSE).

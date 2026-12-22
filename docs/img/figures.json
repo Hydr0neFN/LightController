@@ -1,0 +1,15 @@
+{
+ "resistor_power": {
+  "source": "Computed as (VBUS - 3.3 V)^2 / 1000 ohm (CH224K VDD 3.0-3.6 V, WCH CH224 datasheet); 0805 rating 0.125 W, Vishay CRCW e3 datasheet (2026-04)",
+  "vbus_v": [
+   5,
+   9,
+   12,
+   15,
+   20
+  ],
+  "vdd_v": 3.3,
+  "r_ohm": 1000,
+  "rating_0805_w": 0.125
+ }
+}

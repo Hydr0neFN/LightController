@@ -13,17 +13,17 @@
 | AP63205WU | 降壓轉換器（Buck converter），PD/DC 電軌 → MCU 用的 5V |
 | SN74LVC1T45 | 3.3V → 5V 電位轉換器，接 NeoPixel DIN |
 | IRFZ44N × 2 | 低側 N-MOSFET，驅動 LED 燈條通道 |
-| UCC27423 | 雙閘極驅動器，推動 MOSFET 通道 |
+| UCC2742x | 雙閘極驅動器，推動 MOSFET 通道。BOM 沒寫型號尾碼；韌體把 PWM 佔空比直接當亮度，所以要裝非反相的 UCC27424（[TI 規格書](https://www.ti.com/lit/ds/symlink/ucc27425.pdf)：UCC27423 是反相型） |
 
-## 電源輸入（最高耐受 24V）
+## 電源輸入（以 24V 為設計上限）
 
 - **USB-C PD** 透過 CH224K — 跟 PD 供電端協商 5V/9V/12V/15V/20V
-- **DC 圓孔插孔** — 直接輸入（例如 12/24V 壁插變壓器），不經 PD 協商
-- **端子台** — 使用者已有 PSU 輸入時可直接接，不經 PD 協商
+- **DC 圓孔插孔** — 直接輸入（例如 12/24V 插牆式變壓器），不經 PD 協商
+- **端子台** — 手邊已經有 PSU 的話可直接接，不經 PD 協商
 
 ## 輸出
 
-所有輸出共用同一條電源軌。
+所有輸出共用同一條電源軌 VIN，NeoPixel 接頭的電源腳（J6 第 1 腳）也接在上面，板子吃 12 V 或 24 V，那支腳就是 12 V 或 24 V。三個輸入在 SS54 二極體之前跟 USB-C 的 VBUS 是同一條線，所以圓孔座或端子台的電壓也會出現在 USB-C 母座上。
 
 - **Channel A** — PWM 調光 LED 燈條（低側 MOSFET、致能閘極）
 - **Channel B** — PWM 調光 LED 燈條（低側 MOSFET、致能閘極）
@@ -43,15 +43,17 @@
 
 CH224K 的 PD 協商電路目前停用（設定中的 `ENABLE_PD 0`）。上電除錯時燒掉了好幾顆 CH224K 晶片，除錯後發現：
 
-- 從 VBUS 到 VDD 的 1kΩ 電阻拿來當分壓器用，但 0805 封裝在較高電壓下散不掉功率。P = V²/R，在 20V 時 0.1W 額定的電阻要扛 0.4W，會過熱，最後燒掉。
-- USB-C 的 D+/D- 要在晶片端短接，才能正確列舉。
+- 從 VBUS 到 VDD 的 1kΩ 電阻要吃掉晶片電源（3.0–3.6 V）以上的全部電壓，0805 封裝散不掉。20V 時是 (20 − 3.3)²/1000 = 0.28 W，一般 0805 的額定是 0.125 W（[Vishay CRCW](https://www.vishay.com/docs/20035/dcrcwe3.pdf)），所以過熱燒毀。
+- D+/D-：[WCH 的 CH224 規格書](https://www.wch-ic.com/products/CH224.html)寫明，只用 PD 協定時，晶片的 DP/DM 要跟 USB-C 連接器斷開，並且彼此短接。repo 裡的電路板檔案目前仍然接到連接器。
 - USB-C 連接器要仔細迴焊；虛焊會讓通訊斷斷續續。
 
 下一版要修的：
 
-- 換成額定 ≥0.4W 的功率電阻（若最高只跑 12V 則 ≥0.15W）
+- 這個位置換成額定 ≥0.4W 的電阻（若最高只跑 12V 則 ≥0.15W）
 - 在 CH224K 端把 D+/D- 短接，並把 USB-C 連接器過來的資料線走線拿掉
 - 韌體的 PD 控制器（`PDController.h`）已經實作，但還沒在硬體上跑過 — 要先修好硬體，才能做端對端測試
+
+**repo 裡的電路板檔案跟上面的經過不一致。** `pcb/LEDController.kicad_pcb` 裡，CH224K 的 VDD 腳接在 3.3 V 上，也沒有接到 VBUS 的 1 kΩ 電阻（R1–R3 是 CFG 的串聯電阻）。可能是燒板之後改過檔案，也可能實際做出來的板子跟檔案不同。下單前請先確認。
 
 ## 專案結構
 
@@ -69,7 +71,7 @@ CH224K 的 PD 協商電路目前停用（設定中的 `ENABLE_PD 0`）。上電�
 │   ├── LEDController.csv         # BOM
 │   ├── LEDController.pretty/     # Custom footprints (ESP32-C3 module, UCC27423)
 │   ├── LedPannel.pretty/        # Custom footprints (PowerDI diode, inductor)
-│   └── Prod/                    # Production Gerber files
+│   └── Prod/                    # Old Gerbers of the original 2021 board, not of this design
 └── platformio.ini
 ```
 
@@ -95,7 +97,7 @@ CH224K 的 PD 協商電路目前停用（設定中的 `ENABLE_PD 0`）。上電�
 | [HomeSpan](https://github.com/HomeSpan/HomeSpan) | ≥2.1.0 | HomeKit accessory framework |
 | [PubSubClient](https://github.com/knolleary/pubsubclient) | ≥2.8 | MQTT client |
 
-## 鳴謝
+## 致謝
 
 - **PCB 基礎設計** — [Andrei (ihoneypot)](https://github.com/ihoneypot)
 - **修改、韌體、上電除錯** — [Yu-I (Hydr0neFN)](https://github.com/Hydr0neFN)
