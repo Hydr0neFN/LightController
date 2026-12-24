@@ -40,11 +40,11 @@ flowchart TD
 
 ## Why the PD input is off
 
-The CH224K negotiates the voltage with a USB-C charger and is fed through a 1 kΩ resistor from VBUS. The chip holds its supply pin near 3.3 V, so the resistor takes the rest: 16.7 V at a 20 V contract, which is 0.28 W. We had fitted an 0805, rated 0.125 W. It overheats and burns, and several CH224K chips went with it.
+The CH224K negotiates the voltage with a USB-C charger and is fed through a 1 kΩ resistor from VBUS. The chip holds its supply pin near 3.3 V, so the resistor takes the rest: 16.7 V at a 20 V contract, which is 0.28 W. The first resistor we fitted was an 0603, too small for that: it is rated 0.10 W. It burned, and it took the CH224K PD controller with it, because the chip forms a voltage divider together with that resistor. Andrei traced the fault.
 
-![Power in the 1 kΩ resistor at each PD voltage: 0.14 W at 15 V and 0.28 W at 20 V exceed the 0805 rating of 0.125 W](docs/img/resistor-power.png)
+![Power in the 1 kΩ resistor at each PD voltage: 0.14 W at 15 V and 0.28 W at 20 V are above even the 0805 rating of 0.125 W](docs/img/resistor-power.png)
 
-The next revision wants a resistor rated 0.4 W or more. The firmware (`PDController.h`) has never run against working hardware; `ENABLE_PD 0` keeps it out of the way. [PD notes and PCB history](docs/hardware-and-build.md#pd-status--not-working), including a place where the committed board file does not match this story.
+The 0805 fitted now is temporary; a resistor rated 1 W or more is recommended. The firmware (`PDController.h`) has never run against working hardware; `ENABLE_PD 0` keeps it out of the way. [PD notes and PCB history](docs/hardware-and-build.md#pd-status--not-working), including a place where the committed board file does not match this story.
 
 ## Build
 
