@@ -44,7 +44,7 @@ CH224K 負責跟 USB-C 充電器談電壓，它的電源是從 VBUS 串一顆 1 
 
 ![各 PD 電壓下 1 kΩ 電阻的功率：15 V 時 0.14 W、20 V 時 0.28 W，連 0805 的額定 0.125 W 都超過](docs/img/resistor-power.png)
 
-現在換上的 0805 只是暫時頂著，建議用額定 1 W 以上的電阻。韌體裡的 PD 控制（`PDController.h`）還沒在正常的硬體上跑過，目前用 `ENABLE_PD 0` 關掉。詳見 [PD 筆記與電路板沿革](docs/hardware-and-build.zh-TW.md#pd-狀態--尚未正常運作)，裡面也寫到 repo 的電路板檔案有一處跟這段經過對不起來。
+現在換上的 0805 只是暫時頂著，建議用額定 1 W 以上的電阻。韌體裡的 PD 控制（`PDController.h`）還沒在正常的硬體上跑過，目前用 `ENABLE_PD 0` 關掉。詳見 [PD 筆記與電路板沿革](docs/hardware-and-build.zh-TW.md#pd-狀態--尚未正常運作)，裡面也寫到 repo 的電路板檔案有一處跟這段經過兜不起來。
 
 ## 建置
 

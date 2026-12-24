@@ -43,7 +43,7 @@ The PCB was originally designed by [Andrei (ihoneypot)](https://github.com/ihone
 
 The CH224K PD negotiation circuit is disabled (`ENABLE_PD 0` in config). During bringup we burned several CH224K chips and found, through debugging:
 
-- The 1kΩ resistor from VBUS to VDD drops everything above the chip's 3.0–3.6 V supply. At 20V: (20 − 3.3)²/1000 = 0.28 W. The first resistor was an 0603, rated 0.10 W ([Vishay CRCW](https://www.vishay.com/docs/20035/dcrcwe3.pdf)), too small for that. It burned and took the CH224K with it, because the chip forms a voltage divider together with that resistor. Andrei traced the fault. The 0805 fitted now (0.125 W) is temporary and still under-rated for 20V.
+- The 1kΩ resistor from VBUS to VDD drops everything above the chip's 3.0–3.6 V supply. At 20V: (20 − 3.3)²/1000 = 0.28 W. The first resistor was an 0603, rated 0.10 W ([Vishay CRCW](https://www.vishay.com/docs/20035/dcrcwe3.pdf)), too small for that. It burned and took the CH224K with it, because the chip forms a voltage divider together with that resistor. Andrei traced the fault. The 0805 fitted now (0.125 W) is temporary and still under-rated for 15V (0.14 W) and 20V.
 - D+/D-: [WCH's CH224 datasheet](https://www.wch-ic.com/products/CH224.html) says that to use PD only, disconnect the chip's DP/DM from the USB-C connector and short them to each other. The committed board file still routes them to the connector.
 - The USB-C connector requires careful reflow; loose joints cause intermittent communication.
 
