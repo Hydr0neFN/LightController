@@ -2,7 +2,7 @@
 
 # LightController
 
-A small orange board that puts two LED strips and one NeoPixel string into Apple Home, on an ESP32-C3 Super Mini. It also has a USB-C PD input that cooked several negotiation chips before we found out why, so that input is switched off.
+A small orange board that puts two LED strips and one NeoPixel string into Apple Home, on an ESP32-C3 Super Mini. It also has a USB-C PD input that burned out several negotiation chips. The cause has been found; until the fix is in, that input is switched off.
 
 <img width="460" alt="The assembled orange PCB: USB-C, barrel jack and screw terminals on the edges, an ESP32-C3 Super Mini module with its LEDs lit" src="docs/img/board.png" />
 

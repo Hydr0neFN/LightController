@@ -2,7 +2,7 @@
 
 # LightController
 
-一塊橘色小板子，用 ESP32-C3 Super Mini 把兩路 LED 燈條和一串 NeoPixel 接進 Apple 的「家庭」App。板上還有一個 USB-C PD 輸入，燒掉好幾顆協商晶片之後才找到原因，所以目前是關掉的。
+一塊橘色小板子，用 ESP32-C3 Super Mini 把兩路 LED 燈條和一串 NeoPixel 接進 Apple 的「家庭」App。板上還有一個 USB-C PD 輸入，前後燒掉好幾顆 PD 協商晶片。原因已經查出來了，修好之前先停用。
 
 <img width="460" alt="組裝好的橘色電路板：板邊有 USB-C、DC 圓孔座和螺絲端子，ESP32-C3 Super Mini 模組亮著燈" src="docs/img/board.png" />
 
